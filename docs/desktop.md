@@ -57,6 +57,16 @@ npm run desktop:build
 
 CI（`.github/workflows/release-desktop.yml`）在推送 `vX.Y.Z` 或 `vX.Y.Z-beta.N` 标签时构建 NSIS 安装包。更新签名私钥放在 GitHub Actions secrets：`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
 
+### 更新内容
+
+发版时 `scripts/release-notes.mjs` 自动生成更新内容：取上一个正式版标签到当前标签之间的提交标题（去掉 `type(scope):` 前缀，跳过 `chore(release)` 与 chore/docs/test/style/build/ci），一行一条。同一份内容写进更新清单的 `notes`（更新弹窗显示）和 GitHub Release 说明。没有可用提交时退回 `Jarvis <版本>`。
+
+本地看某个版本的更新内容：
+
+```bash
+node scripts/release-notes.mjs --version 0.1.32
+```
+
 ### 两个通道
 
 | 标签 | GitHub Release | 写入的更新清单 |

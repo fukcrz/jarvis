@@ -20,6 +20,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 发版说明要按标签历史取提交范围，浅克隆里没有标签。
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -38,12 +41,19 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run desktop:build
+      - name: Write release notes
+        id: notes
+        run: node scripts/release-notes.mjs --out release-notes.txt
       - name: Write updater manifests
         id: manifest
+        env:
+          JARVIS_RELEASE_NOTES_FILE: release-notes.txt
         run: node scripts/write-desktop-latest-json.mjs
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
+          # 更新弹窗和 Release 页用同一份发版说明。
+          body_path: release-notes.txt
           # 测试版是 prerelease，不会成为 releases/latest，正式版通道的 latest.json 不受影响。
           prerelease: ${{ steps.manifest.outputs.prerelease }}
           make_latest: ${{ steps.manifest.outputs.prerelease == 'true' && 'false' || 'true' }}

@@ -1,5 +1,7 @@
 // 发版时生成更新清单：正式版 latest.json（releases/latest 下）、测试版 beta.json（updater-beta Release 下）。
 // 结果通过 GITHUB_OUTPUT 告诉工作流：prerelease / write_latest / write_beta。
+// 更新内容读 JARVIS_RELEASE_NOTES_FILE（默认仓库根的 release-notes.txt，由 scripts/release-notes.mjs 生成），
+// 文件不存在或为空时退回 `Jarvis <版本>`。
 // 本地试跑：JARVIS_NSIS_DIR=<含 exe 和 .sig 的目录> JARVIS_CURRENT_BETA=0.1.27 node scripts/write-desktop-latest-json.mjs
 import { appendFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -36,9 +38,18 @@ async function currentBetaVersion() {
   return typeof manifest.version === "string" ? manifest.version : undefined;
 }
 
+function releaseNotes() {
+  const path = process.env["JARVIS_RELEASE_NOTES_FILE"] ?? join(root, "release-notes.txt");
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 const current = await currentBetaVersion();
 const plan = planManifests(version, current);
-const manifest = `${JSON.stringify(buildManifest({ version, exe, signature }), null, 2)}\n`;
+const manifest = `${JSON.stringify(buildManifest({ version, exe, signature, notes: releaseNotes() }), null, 2)}\n`;
 for (const [name, wanted] of [["latest.json", plan.latest], ["beta.json", plan.beta]]) {
   const out = join(nsis, name);
   rmSync(out, { force: true });

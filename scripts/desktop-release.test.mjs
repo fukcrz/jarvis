@@ -34,6 +34,13 @@ describe("desktop release manifests", () => {
     expect(planManifests("0.1.29-beta.1", "0.1.29-beta.2")).toEqual({ prerelease: true, latest: false, beta: false });
   });
 
+  it("carries the release notes and falls back to the version label", () => {
+    const shared = { version: "0.1.28", exe: "Jarvis_0.1.28_x64-setup.exe", signature: "sig", pubDate: "2026-10-16T00:00:00.000Z" };
+    expect(buildManifest({ ...shared, notes: "· 甲\n· 乙\n" }).notes).toBe("· 甲\n· 乙");
+    expect(buildManifest({ ...shared, notes: "  " }).notes).toBe("Jarvis 0.1.28");
+    expect(buildManifest(shared).notes).toBe("Jarvis 0.1.28");
+  });
+
   it("points the installer URL at the version tag", () => {
     const manifest = buildManifest({ version: "0.1.28-beta.1", exe: "Jarvis_0.1.28-beta.1_x64-setup.exe", signature: "sig", pubDate: "2026-10-16T00:00:00.000Z" });
     expect(manifest.platforms["windows-x86_64"].url).toBe("https://github.com/fukcrz/jarvis/releases/download/v0.1.28-beta.1/Jarvis_0.1.28-beta.1_x64-setup.exe");

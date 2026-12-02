@@ -61,11 +61,12 @@ export function planManifests(version, currentBetaVersion) {
   return { prerelease, latest: !prerelease, beta };
 }
 
-export function buildManifest({ version, exe, signature, pubDate = new Date().toISOString() }) {
+export function buildManifest({ version, exe, signature, notes, pubDate = new Date().toISOString() }) {
   parseVersion(version);
+  const body = notes?.trim();
   return {
     version,
-    notes: `Jarvis ${version}`,
+    notes: body === undefined || body === "" ? `Jarvis ${version}` : body,
     pub_date: pubDate,
     platforms: {
       "windows-x86_64": {
