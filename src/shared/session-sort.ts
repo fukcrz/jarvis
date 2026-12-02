@@ -1,4 +1,4 @@
-import type { SessionAttentionState, SessionSummary } from "./protocol.js";
+import type { SessionAttentionState, SessionSummary, SubagentThreadRow } from "./protocol.js";
 
 export function isSessionRunning(session: SessionSummary): boolean {
   return session.runState === "running" || session.runState === "stopping";
@@ -26,9 +26,14 @@ export function sessionAttentionRank(session: SessionSummary): number {
   return 4;
 }
 
-/** 还有线程在跑或挂着未收尾。终态线程留在摘要里给侧栏树，不挡住清理。 */
+/** 线程还在跑或停在轮边界，它自己会继续往前。终态线程留在摘要里给侧栏树，不挡住清理。 */
+export function isSubagentThreadUnfinished(thread: SubagentThreadRow): boolean {
+  return thread.state === "running" || thread.state === "paused";
+}
+
+/** 还有线程在跑或挂着未收尾。 */
 export function hasUnfinishedSubagent(session: SessionSummary): boolean {
-  return session.subagentThreads?.some((thread) => thread.state === "running" || thread.state === "paused") === true;
+  return session.subagentThreads?.some(isSubagentThreadUnfinished) === true;
 }
 
 /** 子代理自己还在跑（paused 不算在跑，它不会自己往前走）。 */

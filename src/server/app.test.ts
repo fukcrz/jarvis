@@ -1684,6 +1684,33 @@ describe("Jarvis HTTP and WebSocket API", () => {
     expect(cleaned.json()).toEqual({ removed: [idle.id], skipped: [{ id: busy.id, reason: "busy" }] });
   });
 
+  it("cleans idle sessions whose background subagents already finished", async () => {
+    const server = activeApp();
+    const extensionsPath = join(jarvisHome, "agent", "extensions");
+    await mkdir(extensionsPath, { recursive: true });
+    await writeFile(join(extensionsPath, "cleanup-finished-subagent.ts"), `const emit = (pi, thread) => { try { pi.events.emit("pi-subagent:live:v1", { version: 1, thread }); } catch (error) {} };
+      export default function (pi) {
+        pi.on("session_start", () => {
+          setTimeout(() => emit(pi, { path: "/root/scout", type: "scout", task: "finished work", state: "running", status: "Reading", startedAt: Date.now() }), 50);
+          setTimeout(() => emit(pi, { path: "/root/scout", type: "scout", task: "finished work", state: "completed", status: "Done", elapsedMs: 1200 }), 120);
+        });
+      }`);
+    const workspacePath = join(jarvisHome, "cleanup-finished-subagent-workspace");
+    await mkdir(workspacePath);
+    const workspace = (await server.inject({ method: "POST", url: "/api/workspaces", payload: { cwd: workspacePath } })).json<{ workspace: { id: string } }>().workspace;
+    const finished = (await server.inject({ method: "POST", url: `/api/workspaces/${workspace.id}/sessions`, payload: {} })).json<{ session: { id: string } }>().session;
+
+    await vi.waitFor(async () => {
+      const sessions = (await server.inject({ method: "GET", url: `/api/workspaces/${workspace.id}/sessions` })).json<{ sessions: Array<{ id: string; subagentThreads?: unknown[] }> }>();
+      expect(sessions.sessions.find((session) => session.id === finished.id)?.subagentThreads).toEqual([expect.objectContaining({ path: "/root/scout", state: "completed" })]);
+    });
+
+    const cleaned = await server.inject({ method: "POST", url: `/api/workspaces/${workspace.id}/sessions/cleanup`, payload: {} });
+
+    expect(cleaned.statusCode).toBe(200);
+    expect(cleaned.json()).toEqual({ removed: [finished.id], skipped: [] });
+  });
+
   it("keeps sessions with a pending interaction during cleanup", async () => {
     const server = activeApp();
     const extensionsPath = join(jarvisHome, "agent", "extensions");

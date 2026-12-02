@@ -38,6 +38,7 @@ import type {
 } from "../shared/protocol.js";
 import { emptySessionQueue, isRecord, PROTOCOL_VERSION } from "../shared/protocol.js";
 import { userMessageOutline } from "../shared/user-message.js";
+import { isSubagentThreadUnfinished } from "../shared/session-sort.js";
 import { AppError, asMessage } from "./errors.js";
 import { stringValue, toIso } from "./values.js";
 import { EventHub } from "./event-hub.js";
@@ -466,8 +467,9 @@ export class SessionService {
         skipped.push({ id: sessionId, reason: "busy" });
         continue;
       }
-      // 主线程空闲但后台子代理还在跑：清理不碰它，它不是“放着不用的旧会话”。
-      if ((active?.subagentThreads?.size ?? 0) > 0) {
+      // 主线程空闲但后台子代理还在跑（或停在轮边界）：清理不碰它，它不是“放着不用的旧会话”。
+      // 已经跑完的子代理线程不挡清理，否则这类会话在服务重启前永远删不掉。
+      if ([...(active?.subagentThreads?.values() ?? [])].some(isSubagentThreadUnfinished)) {
         skipped.push({ id: sessionId, reason: "busy" });
         continue;
       }
