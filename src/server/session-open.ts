@@ -140,6 +140,7 @@ export async function createActiveSession(
     cwd: workspace.cwd,
     session,
     modelRuntime,
+    eventBus,
     modelSwitching: false,
     extensionUi,
     extensionReady: Promise.resolve(),

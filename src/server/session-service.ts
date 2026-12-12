@@ -60,6 +60,7 @@ import {
   PI_ABORT_TIMEOUT_MS,
   SETTLEMENT_MAX_WAIT_MS,
   SETTLEMENT_RETRY_INTERVAL_MS,
+  SUBAGENT_STOP_REQUEST_CHANNEL,
   type ActiveRun,
   type ActiveSession,
   type RunAccepted,
@@ -568,6 +569,16 @@ export class SessionService {
     const end = clamp(before ?? items.length, 0, items.length);
     const start = Math.max(0, end - clamp(limit, 1, 500));
     return { items: toExternalTimelineItems(items.slice(start, end), ref), start, total: items.length, hasMore: start > 0 };
+  }
+
+  /**
+   * 停一个子代理线程：请求转给本会话的插件事件总线，由 pi-subagent-manager 按 agent_stop 语义处理。
+   * 状态与输出后续仍由插件经 live 通道推回，这里不等停完。
+   */
+  async stopSubagent(ref: SessionRef, path: string): Promise<{ stopRequested: true }> {
+    const active = await this.getActive(ref);
+    active.eventBus.emit(SUBAGENT_STOP_REQUEST_CHANNEL, { version: 1, path });
+    return { stopRequested: true };
   }
 
   async userMessages(ref: SessionRef): Promise<{ messages: UserMessageOutline[] }> {

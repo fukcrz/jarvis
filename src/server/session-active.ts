@@ -1,4 +1,4 @@
-import type { AgentSession, AgentSessionEvent, ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, AgentSessionEvent, EventBus, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type {
   ComposerCommand,
   ErrorTimelineItem,
@@ -32,6 +32,8 @@ export interface ActiveSession {
   ref: SessionRef;
   cwd: string;
   session: AgentSession;
+  /** 本会话的插件事件总线：宿主用它向已加载的扩展发控制消息（如停止子代理）。 */
+  eventBus: EventBus;
   modelRuntime: ModelRuntime;
   modelSwitching: boolean;
   unsubscribe: () => void;
@@ -121,6 +123,8 @@ export const SIDE_CHAT_NOTICE = "这是 Jarvis 主会话旁边的只读侧聊。
 export const SIDE_CHAT_TOOLS = ["read", "grep", "find", "ls"] as const;
 
 export const PAGE_LIMIT = 120;
+/** pi-subagent-manager 的外部停止请求通道：{ version: 1, path }，权限等同主代理。 */
+export const SUBAGENT_STOP_REQUEST_CHANNEL = "pi-subagent:stop-request:v1";
 export const MAX_PROMPT_LENGTH = 40_000;
 export const MAX_ATTACHMENT_DATA_LENGTH = 14_000_000; // ≈ 10 MiB decoded
 export const MAX_BASH_OUTPUT_CHARS = 100_000; // 流式气泡的最大输出长度，落盘结果由 Pi 自行截断

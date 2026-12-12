@@ -578,6 +578,11 @@ export async function buildApp(options: {
     const query = z.object({ ...timelineQuery.shape, path: z.string().min(1).max(500) }).parse(request.query);
     return sessions.subagentTimeline(ref, params.threadSessionId, query.path, query.before, query.limit);
   });
+  app.post("/api/workspaces/:workspaceId/sessions/:sessionId/subagent-threads/stop", async (request) => {
+    const ref = sessionRef(request.params);
+    const body = z.object({ path: z.string().min(1).max(500) }).strict().parse(request.body);
+    return sessions.stopSubagent(ref, body.path);
+  });
   app.get("/api/workspaces/:workspaceId/sessions/:sessionId/user-messages", async (request) => sessions.userMessages(sessionRef(request.params)));
   app.get("/api/workspaces/:workspaceId/sessions/:sessionId/media/:itemId/:index", async (request, reply) => {
     const ref = sessionRef(request.params);

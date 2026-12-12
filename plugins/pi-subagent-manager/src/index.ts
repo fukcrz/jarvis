@@ -43,6 +43,8 @@ const ROOT_SUMMARY_MESSAGE = "pi-subagent:final-recap";
 const ROOT_WAKE_MESSAGE = "pi-subagent:wake";
 const LIVE_UPDATE_CHANNEL = "pi-subagent:live:v1";
 const LIVE_UPDATE_THROTTLE_MS = 150;
+/** 宿主（Jarvis 等）从外部请求停止线程：{ version: 1, path }，权限等同主代理。 */
+const STOP_REQUEST_CHANNEL = "pi-subagent:stop-request:v1";
 /** 子会话实时输出片段：与快照通道并行，自己合批，不参与持久化。 */
 const STREAM_CHANNEL = "pi-subagent:stream:v1";
 const STREAM_THROTTLE_MS = 200;
@@ -59,6 +61,20 @@ export default function piSubagent(pi: ExtensionAPI): void {
   let capabilityActive = true;
   pi.events.on(CAPABILITY_PROBE_CHANNEL, (payload) => {
     if (capabilityActive && limits.subagentMode !== "off") respondDiagnosticCapability(payload);
+  });
+  // 宿主从外部停线程：走 agent_stop 同一条路径，状态照常经 live 通道推回。
+  pi.events.on(STOP_REQUEST_CHANNEL, (payload) => {
+    if (limits.subagentMode === "off" || manager === undefined) return;
+    if (typeof payload !== "object" || payload === null) return;
+    const path = (payload as { path?: unknown }).path;
+    if (typeof path !== "string" || path === "") return;
+    const target = manager;
+    void target.scope("/root").stop(path).catch((error: unknown) => {
+      context?.ui.notify(
+        `Could not stop subagent ${path}: ${error instanceof Error ? error.message : String(error)}`,
+        "warning",
+      );
+    });
   });
   let context: ExtensionContext | undefined;
   const inheritedTools = createInheritedToolSource(pi);

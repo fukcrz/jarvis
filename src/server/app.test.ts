@@ -1684,6 +1684,35 @@ describe("Jarvis HTTP and WebSocket API", () => {
     expect(cleaned.json()).toEqual({ removed: [idle.id], skipped: [{ id: busy.id, reason: "busy" }] });
   });
 
+  it("forwards subagent stop requests to the session extension bus", async () => {
+    const server = activeApp();
+    const extensionsPath = join(jarvisHome, "agent", "extensions");
+    await mkdir(extensionsPath, { recursive: true });
+    const requestFile = join(jarvisHome, "subagent-stop-request.json");
+    await writeFile(join(extensionsPath, "stop-subagent.ts"), `import { writeFileSync } from "node:fs";
+      export default function (pi) {
+        pi.events.on("pi-subagent:stop-request:v1", (data) => {
+          writeFileSync(${JSON.stringify(requestFile)}, JSON.stringify(data));
+        });
+      }`);
+    const workspacePath = join(jarvisHome, "subagent-stop-workspace");
+    await mkdir(workspacePath);
+    const workspace = (await server.inject({ method: "POST", url: "/api/workspaces", payload: { cwd: workspacePath } })).json<{ workspace: { id: string } }>().workspace;
+    const session = (await server.inject({ method: "POST", url: `/api/workspaces/${workspace.id}/sessions`, payload: {} })).json<{ session: { id: string } }>().session;
+
+    const stopped = await server.inject({
+      method: "POST",
+      url: `/api/workspaces/${workspace.id}/sessions/${session.id}/subagent-threads/stop`,
+      payload: { path: "/root/scout" },
+    });
+
+    expect(stopped.statusCode).toBe(200);
+    expect(stopped.json()).toEqual({ stopRequested: true });
+    await vi.waitFor(async () => {
+      expect(JSON.parse(await readFile(requestFile, "utf8"))).toEqual({ version: 1, path: "/root/scout" });
+    });
+  });
+
   it("cleans idle sessions whose background subagents already finished", async () => {
     const server = activeApp();
     const extensionsPath = join(jarvisHome, "agent", "extensions");

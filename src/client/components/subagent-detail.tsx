@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, Crosshair } from "lucide-react";
+import { ChevronLeft, Crosshair, Square } from "lucide-react";
 import { api } from "../api";
 import type { SessionRef, SubagentStreamItem } from "../../shared/protocol";
 import { formatThreadElapsed, streamItemsFromTimeline, threadMeta, threadStateLabel, threadTitle, type SubagentPanelThread } from "../lib/subagent-panel";
 import { MarkdownMessage } from "./markdown-message";
 import { Button } from "./ui/button";
+import { Dialog, DialogContent } from "./ui/dialog";
 import { Tooltip } from "./ui/tooltip";
 
 const HISTORY_LIMIT = 200;
@@ -47,6 +48,23 @@ export function SubagentDetail({ thread, workspaceCwd, parentRef, stream, onHist
   const requestGeneration = useRef(0);
   const path = thread.path;
   const threadSessionId = thread.threadSessionId;
+  const [stopOpen, setStopOpen] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopFailed, setStopFailed] = useState(false);
+  const stoppable = parentRef !== undefined && path !== undefined && (thread.state === "running" || thread.state === "partial");
+  const stopThread = async () => {
+    if (parentRef === undefined || path === undefined) return;
+    setStopping(true);
+    setStopFailed(false);
+    try {
+      await api.stopSubagent(parentRef, path);
+      setStopOpen(false);
+    } catch {
+      setStopFailed(true);
+    } finally {
+      setStopping(false);
+    }
+  };
 
   const loadHistory = useCallback((before?: number) => {
     if (path === undefined || threadSessionId === undefined || parentRef === undefined) return;
@@ -70,42 +88,55 @@ export function SubagentDetail({ thread, workspaceCwd, parentRef, stream, onHist
     return () => { requestGeneration.current++; };
   }, [loadHistory, tab]);
 
-  return <section className="subagent-panel subagent-detail" aria-label="子代理详情">
-    <header className="subagent-detail-header">
-      {onBack === undefined ? null : <Button variant="ghost" size="icon" aria-label="返回" onClick={onBack}><ChevronLeft size={16} /></Button>}
-      <span className="subagent-detail-title" title={threadTitle(thread)}>{threadTitle(thread)}</span>
-      {thread.path === undefined || onLocate === undefined ? null : <Tooltip label="在时间线中定位"><Button variant="ghost" size="icon" aria-label="在时间线中定位" onClick={() => { onLocate(thread.path as string); }}><Crosshair size={15} /></Button></Tooltip>}
-    </header>
-    <div className="subagent-detail-tabs" role="tablist" aria-label="子代理详情">
-      <button type="button" role="tab" aria-selected={tab === "overview"} className="right-dock-tab" onClick={() => { setTab("overview"); }}>概览</button>
-      <button type="button" role="tab" aria-selected={tab === "output"} className="right-dock-tab" onClick={() => { setTab("output"); }}>输出</button>
-    </div>
-    {tab === "overview" ? <div className="subagent-panel-scroll">
-      <div className="subagent-detail-status">
-        <span className="subagent-row-dot" data-state={thread.state} aria-hidden="true" />
-        <span>{thread.agent}</span>
-        <span className="subagent-row-elapsed">{threadStateLabel(thread)}</span>
-        {elapsed === undefined ? null : <span className="subagent-row-elapsed">{elapsed}</span>}
+  return <>
+    <section className="subagent-panel subagent-detail" aria-label="子代理详情">
+      <header className="subagent-detail-header">
+        {onBack === undefined ? null : <Button variant="ghost" size="icon" aria-label="返回" onClick={onBack}><ChevronLeft size={16} /></Button>}
+        <span className="subagent-detail-title" title={threadTitle(thread)}>{threadTitle(thread)}</span>
+        {stoppable ? <Tooltip label="停止"><Button variant="ghost" size="icon" aria-label="停止" onClick={() => { setStopFailed(false); setStopOpen(true); }}><Square size={14} /></Button></Tooltip> : null}
+        {thread.path === undefined || onLocate === undefined ? null : <Tooltip label="在时间线中定位"><Button variant="ghost" size="icon" aria-label="在时间线中定位" onClick={() => { onLocate(thread.path as string); }}><Crosshair size={15} /></Button></Tooltip>}
+      </header>
+      <div className="subagent-detail-tabs" role="tablist" aria-label="子代理详情">
+        <button type="button" role="tab" aria-selected={tab === "overview"} className="right-dock-tab" onClick={() => { setTab("overview"); }}>概览</button>
+        <button type="button" role="tab" aria-selected={tab === "output"} className="right-dock-tab" onClick={() => { setTab("output"); }}>输出</button>
       </div>
-      {meta.length === 0 ? null : <p className="subagent-detail-meta">{meta.join(" · ")}</p>}
-      <section className="subagent-detail-block">
-        <h3>当前动作</h3>
-        <p>{thread.line}</p>
-      </section>
-      {thread.error === undefined ? null : <section className="subagent-detail-block">
-        <h3>错误</h3>
-        <pre className="subagent-detail-pre">{thread.error}</pre>
-      </section>}
-      {thread.output === undefined || thread.output.trim().length === 0 ? null : <section className="subagent-detail-block">
-        <h3>结果</h3>
-        <div className="subagent-markdown subagent-detail-markdown"><MarkdownMessage text={thread.output.trim()} baseDir={workspaceCwd} /></div>
-      </section>}
-      <section className="subagent-detail-block">
-        <h3>任务</h3>
-        <pre className="subagent-detail-pre">{thread.fullPrompt ?? thread.prompt}</pre>
-      </section>
-    </div> : <SubagentOutputStream items={items} state={historyState} hasMore={historyHasMore} onLoadEarlier={() => { if (historyHasMore) loadHistory(historyBefore); }} onRetry={() => { loadHistory(); }} cwd={workspaceCwd} />}
-  </section>;
+      {tab === "overview" ? <div className="subagent-panel-scroll">
+        <div className="subagent-detail-status">
+          <span className="subagent-row-dot" data-state={thread.state} aria-hidden="true" />
+          <span>{thread.agent}</span>
+          <span className="subagent-row-elapsed">{threadStateLabel(thread)}</span>
+          {elapsed === undefined ? null : <span className="subagent-row-elapsed">{elapsed}</span>}
+        </div>
+        {meta.length === 0 ? null : <p className="subagent-detail-meta">{meta.join(" · ")}</p>}
+        <section className="subagent-detail-block">
+          <h3>当前动作</h3>
+          <p>{thread.line}</p>
+        </section>
+        {thread.error === undefined ? null : <section className="subagent-detail-block">
+          <h3>错误</h3>
+          <pre className="subagent-detail-pre">{thread.error}</pre>
+        </section>}
+        {thread.output === undefined || thread.output.trim().length === 0 ? null : <section className="subagent-detail-block">
+          <h3>结果</h3>
+          <div className="subagent-markdown subagent-detail-markdown"><MarkdownMessage text={thread.output.trim()} baseDir={workspaceCwd} /></div>
+        </section>}
+        <section className="subagent-detail-block">
+          <h3>任务</h3>
+          <pre className="subagent-detail-pre">{thread.fullPrompt ?? thread.prompt}</pre>
+        </section>
+      </div> : <SubagentOutputStream items={items} state={historyState} hasMore={historyHasMore} onLoadEarlier={() => { if (historyHasMore) loadHistory(historyBefore); }} onRetry={() => { loadHistory(); }} cwd={workspaceCwd} />}
+    </section>
+    <Dialog open={stopOpen} onOpenChange={(next) => { if (!next && !stopping) setStopOpen(false); }}>
+      <DialogContent title="停止子代理">
+        <p className="delete-session-message">当前回答不再继续，已生成的内容保留。</p>
+        {stopFailed ? <p className="delete-session-message">没能停掉，再试一次。</p> : null}
+        <div className="dialog-actions">
+          <Button variant="secondary" onClick={() => { setStopOpen(false); }} disabled={stopping}>取消</Button>
+          <Button variant="danger" onClick={() => { void stopThread(); }} disabled={stopping}>{stopping ? "正在停止…" : "停止"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </>;
 }
 
 function SubagentOutputStream({ items, state, hasMore, onLoadEarlier, onRetry, cwd }: { items: readonly SubagentStreamItem[]; state: "idle" | "loading" | "done" | "failed"; hasMore: boolean; onLoadEarlier: () => void; onRetry: () => void; cwd?: string }) {

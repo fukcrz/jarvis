@@ -137,6 +137,7 @@ async function exercise(baseUrl, workspace, label, viewport) {
       assert.ok(box.width > 0 && box.height > 0, `${label}: detail dialog must have size`, box);
       assert.ok(box.width <= box.viewport + 1, `${label}: detail must not overflow: ${box.width} > ${box.viewport}`);
       assert.equal(await dialog.locator(".subagent-detail-block h3").first().textContent(), "当前动作", `${label}: overview blocks`);
+      assert.equal(await dialog.locator('button[aria-label="停止"]').count(), 1, `${label}: stop button in the detail dialog`);
       await page.screenshot({ path: join(shotDir, `${label}-record.png`) });
       await dialog.locator('[role="tab"]', { hasText: "输出" }).click();
       await dialog.locator(".subagent-output").waitFor({ state: "visible" });
@@ -168,6 +169,17 @@ async function exercise(baseUrl, workspace, label, viewport) {
     assert.equal(overview.action, "核对右侧栏详情的实时输出接线", `${label}: current action must be the live line`);
     await page.screenshot({ path: join(shotDir, `${label}-overview.png`) });
 
+    // 停止：详情头部的按钮开二次确认，确认后才发请求。
+    await detail.locator('button[aria-label="停止"]').click();
+    const stopDialog = page.locator('[role="dialog"]:has-text("当前回答不再继续")');
+    await stopDialog.waitFor({ state: "visible" });
+    const stopRequest = page.waitForRequest((request) => request.url().endsWith(`/sessions/${session.id}/subagent-threads/stop`));
+    await page.screenshot({ path: join(shotDir, `${label}-stop-confirm.png`) });
+    await stopDialog.getByRole("button", { name: "停止", exact: true }).click();
+    const sent = await stopRequest;
+    assert.deepEqual(sent.postDataJSON(), { path: "/root/researcher" }, `${label}: stop body carries the thread path`);
+    await stopDialog.waitFor({ state: "detached" });
+
     await detail.locator('[role="tab"]', { hasText: "输出" }).click();
     await page.locator(".subagent-output").waitFor({ state: "visible" });
     const output = await page.locator(".subagent-output").evaluate((node) => ({
@@ -184,6 +196,15 @@ async function exercise(baseUrl, workspace, label, viewport) {
     await detail.locator('button[aria-label="返回"]').click();
     await page.locator(".subagent-detail").waitFor({ state: "detached" });
     await page.locator(".subagent-row").first().waitFor({ state: "visible" });
+
+    // 状态胶囊弹窗里的每一行也能停：2 个在跑 + 1 个已暂停。
+    await page.locator(".subagent-status").first().click();
+    const sheet = page.locator(".subagent-status-sheet");
+    await sheet.waitFor({ state: "visible" });
+    assert.equal(await sheet.locator('button[aria-label^="停止 "]').count(), 3, `${label}: one stop button per outstanding thread`);
+    await page.screenshot({ path: join(shotDir, `${label}-status-sheet.png`) });
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
   } finally {
     await context.close();
   }

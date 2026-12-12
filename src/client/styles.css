@@ -1435,6 +1435,9 @@ html.text-selecting .run-status-bar { pointer-events: none !important; }
 @keyframes subagent-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .subagent-status-sheet { width: min(460px, calc(100vw - 32px)); }
 .subagent-status-list { display: grid; min-width: 0; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.subagent-status-item { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.subagent-status-item .subagent-status-row { flex: 1 1 auto; min-width: 0; }
+.subagent-status-item .button-icon { flex: 0 0 auto; }
 .subagent-status-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; width: 100%; gap: 10px; border: 0; border-radius: 5px; background: transparent; padding: 7px 8px; color: var(--ink); text-align: left; }
 .subagent-status-row:hover { background: var(--surface-hover); }
 .subagent-status-kind { display: inline-flex; align-items: center; gap: 6px; }

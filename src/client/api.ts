@@ -307,6 +307,9 @@ export const api = {
     if (limit !== undefined) params.set("limit", String(limit));
     return request(`${sessionPath(ref)}/subagent-threads/${encodeURIComponent(threadSessionId)}/timeline?${params.toString()}`);
   },
+  stopSubagent: async (ref: SessionRef, path: string): Promise<void> => {
+    await request(`${sessionPath(ref)}/subagent-threads/stop`, { method: "POST", body: JSON.stringify({ path }) });
+  },
   userMessages: async (ref: SessionRef): Promise<{ messages: UserMessageOutline[] }> => request(`${sessionPath(ref)}/user-messages`),
   runtime: async (ref: SessionRef): Promise<SessionStreamSnapshot> => request(`${sessionPath(ref)}/runtime`),
   setModel: async (ref: SessionRef, model: Pick<ModelDescriptor, "provider" | "id">): Promise<ModelDescriptor> => (await request<{ model: ModelDescriptor }>(`${sessionPath(ref)}/model`, { method: "PUT", body: JSON.stringify({ provider: model.provider, modelId: model.id }) })).model,
