@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelGroupsConfig } from "../shared/plugins.js";
+import { AppError } from "./errors.js";
 import { ModelGroupsService } from "./model-groups-service.js";
 
 const validConfig: ModelGroupsConfig = {
@@ -71,6 +72,22 @@ describe("ModelGroupsService", () => {
 
     await expect(service.save(changed, initial.revision)).rejects.toMatchObject({ code: "MODEL_GROUPS_CONFLICT" });
     expect((await service.snapshot()).config.groups.balanced?.name).toBe("Balanced");
+  });
+
+  it("persists config when active sessions prevent extension reload", async () => {
+    const root = await createRoot();
+    const agentDir = join(root, "agent");
+    const withReload = vi.fn(async () => {
+      throw new AppError("SESSION_BUSY", "session is running", 409);
+    });
+    const service = new ModelGroupsService(agentDir, () => true, { withReload });
+
+    const saved = await service.save(validConfig);
+
+    expect(saved.config).toEqual(validConfig);
+    expect(saved.exists).toBe(true);
+    expect(withReload).toHaveBeenCalledOnce();
+    expect(JSON.parse(await readFile(join(agentDir, "model-groups.json"), "utf8"))).toEqual(validConfig);
   });
 
   it("restores the previous file when reload fails", async () => {

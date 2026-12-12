@@ -75,7 +75,7 @@ export class ModelGroupsService {
     this.saveChain = new Promise<void>((resolve) => { release = resolve; });
     await previous;
     try {
-      const operation = async (reload: () => Promise<number>): Promise<ModelGroupsSnapshot> => {
+      const operation = async (reload: () => Promise<number>, skipReload = false): Promise<ModelGroupsSnapshot> => {
         if (!this.isEnabled()) throw new AppError("PLUGIN_DISABLED", "模型组插件未启用", 409);
         const current = await this.readConfig();
         if (expectedRevision !== undefined && expectedRevision !== current.revision) {
@@ -86,8 +86,9 @@ export class ModelGroupsService {
         const previousRaw = current.raw;
         await atomicWrite(this.configPath, `${JSON.stringify(config, null, 2)}\n`);
         try {
-          await reload();
+          if (!skipReload) await reload();
         } catch (error) {
+          if (error instanceof AppError && error.code === "SESSION_BUSY") throw error;
           if (previousRaw === undefined) await rm(this.configPath, { force: true });
           else await atomicWrite(this.configPath, previousRaw);
           try {
@@ -100,9 +101,13 @@ export class ModelGroupsService {
         return this.snapshot();
       };
       const reload = this.reloadHooks.reload ?? (async () => 0);
-      return this.reloadHooks.withReload === undefined
-        ? operation(reload)
-        : this.reloadHooks.withReload(operation);
+      if (this.reloadHooks.withReload === undefined) return operation(reload);
+      try {
+        return await this.reloadHooks.withReload((reloadInLock) => operation(reloadInLock));
+      } catch (error) {
+        if (!(error instanceof AppError) || error.code !== "SESSION_BUSY") throw error;
+        return operation(async () => 0, true);
+      }
     } finally {
       release();
     }
