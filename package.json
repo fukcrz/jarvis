@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "0.1.34-beta.3",
+  "version": "0.1.34",
   "type": "module",
   "description": "A local coding workspace for persistent Pi sessions.",
   "license": "MIT",
