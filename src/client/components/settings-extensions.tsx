@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from "./ui/dialog";
 export const PLUGIN_DESCRIPTIONS: Record<string, string> = {
   "model-groups-router": "按模型组在多个供应商之间路由，失败自动换下一条",
   "session-board": "会话之间可以互相发消息、交接任务",
+  "tool-timeout": "命令默认 120 秒超时，可按命令单独指定",
   "pi-web-access": "联网搜索与网页读取",
   "@juicesharp/rpiv-ask-user-question": "让 AI 用选项卡片向你提问",
   "pi-subagent-manager": "子代理：把任务分给独立上下文执行",

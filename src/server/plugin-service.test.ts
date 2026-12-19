@@ -47,7 +47,7 @@ describe("plugin service isolation", () => {
     const harness = await createHarness();
     await writeFile(join(harness.agentDir, "extensions", "custom.ts"), "export default function () {}\n", "utf8");
     const snapshot = await harness.service.snapshot();
-    expect(snapshot.bundled.map((item) => item.id)).toEqual(["model-groups-router", "session-board"]);
+    expect(snapshot.bundled.map((item) => item.id)).toEqual(["model-groups-router", "session-board", "tool-timeout"]);
     expect(snapshot.bundled.every((item) => item.enabled && !item.modified)).toBe(true);
     expect(await readFile(join(harness.agentDir, "extensions", "custom.ts"), "utf8")).toBe("export default function () {}\n");
     expect(harness.packages.calls).toEqual([]);

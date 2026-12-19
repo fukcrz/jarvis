@@ -128,6 +128,7 @@ export const SUBAGENT_STOP_REQUEST_CHANNEL = "pi-subagent:stop-request:v1";
 export const MAX_PROMPT_LENGTH = 40_000;
 export const MAX_ATTACHMENT_DATA_LENGTH = 14_000_000; // ≈ 10 MiB decoded
 export const MAX_BASH_OUTPUT_CHARS = 100_000; // 流式气泡的最大输出长度，落盘结果由 Pi 自行截断
+export const BASH_DEFAULT_TIMEOUT_SECONDS = 600; // 输入框命令的默认超时；模型工具由 tool-timeout 插件按 120 秒兜底
 export const PI_ABORT_TIMEOUT_MS = 8_000;
 export const SETTLEMENT_RETRY_INTERVAL_MS = 100;
 export const SETTLEMENT_MAX_WAIT_MS = 10_000;

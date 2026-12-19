@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  createLocalBashOperations,
   getAgentDir,
   ModelRuntime,
   resolveModelScopeWithDiagnostics,
@@ -49,6 +50,7 @@ import { emitDesktopEvent } from "./desktop-bridge.js";
 import { WorkspaceStore } from "./workspace-store.js";
 import {
   ALLOWED_IMAGE_TYPES,
+  BASH_DEFAULT_TIMEOUT_SECONDS,
   FORK_SNAPSHOT_RETRIES,
   FORK_SNAPSHOT_RETRY_DELAY_MS,
   JARVIS_COMPACT_COMMAND,
@@ -1277,6 +1279,7 @@ export class SessionService {
 
   private async executeBashRun(active: ActiveSession, command: string, excludeFromContext: boolean, runId: string): Promise<void> {
     try {
+      const localOperations = createLocalBashOperations({ shellPath: active.session.settingsManager.getShellPath() });
       const result = await active.session.executeBash(command, (delta) => {
         const item = active.activeBash;
         if (item === undefined || delta === "") return;
@@ -1290,7 +1293,16 @@ export class SessionService {
           item.output = appended;
         }
         this.events.publishSession(active.ref, { type: "bash.delta", runId, payload: { delta } });
-      }, { excludeFromContext, id: runId });
+      }, {
+        excludeFromContext,
+        id: runId,
+        operations: {
+          exec: (cmd, cwd, options) => localOperations.exec(cmd, cwd, {
+            ...options,
+            timeout: options.timeout ?? BASH_DEFAULT_TIMEOUT_SECONDS,
+          }),
+        },
+      });
       if (active.state.activeRun?.id !== runId) return;
       // Pi 在空闲时会立即把 bashExecution 结果写入会话文件；从分支重新投影出落盘条目。
       const item = this.lastBashItem(active, command);

@@ -29,6 +29,7 @@ export interface BundledPluginSpec {
 export const BUNDLED_PLUGINS: readonly BundledPluginSpec[] = [
   { id: "model-groups-router", file: "model-groups-router.ts", label: "模型组路由" },
   { id: "session-board", file: "session-board.ts", label: "会话互通" },
+  { id: "tool-timeout", file: "tool-timeout.ts", label: "命令超时兜底" },
 ];
 
 export async function readPluginText(path: string): Promise<string | undefined> {
